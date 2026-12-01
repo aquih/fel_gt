@@ -272,7 +272,7 @@ class AccountMove(models.Model):
         linea_num = 0
         gran_subtotal = 0
         gran_total = 0
-        gran_total_impuestos = 0
+        gran_total_impuestos_iva = 0
         gran_total_impuestos_extras = {}
         gran_num_lineas_sin_impuestos = 0
         self.descuento_lineas()
@@ -297,7 +297,7 @@ class AccountMove(models.Model):
             total_linea = impuestos['total_included']
             total_linea_base = impuestos['total_excluded']
 
-            total_impuestos = 0
+            total_impuestos_iva = 0
             total_impuestos_extras = {}
             
             if len(linea.tax_ids) > 0:
@@ -321,7 +321,7 @@ class AccountMove(models.Model):
                     
                     # Si es IVA
                     elif i['amount'] > 0:
-                        total_impuestos += i['amount']
+                        total_impuestos_iva += i['amount']
 
                     # Las retenciones se deben sumar al total de la linea
                     elif i['amount'] < 0:
@@ -329,7 +329,8 @@ class AccountMove(models.Model):
                 
             descuento = (precio_sin_descuento * linea.quantity) - (precio_unitario * linea.quantity)
             
-            if factura.currency_id.is_zero(total_impuestos) and total_linea != 0:
+            # Ocho centavos es el valor mínimo para que calcule un valor de IVA.
+            if factura.currency_id.is_zero(total_impuestos_iva) and -0.8 < total_linea < 0.8:
                 gran_num_lineas_sin_impuestos += 1
 
             # El nombre cambió entre versiones
@@ -360,12 +361,12 @@ class AccountMove(models.Model):
                 NombreCorto.text = "IVA"
                 CodigoUnidadGravable = etree.SubElement(Impuesto, DTE_NS+"CodigoUnidadGravable")
                 CodigoUnidadGravable.text = "1"
-                if factura.currency_id.is_zero(total_impuestos) and total_linea != 0:
+                if factura.currency_id.is_zero(total_impuestos_iva) and total_linea != 0:
                     CodigoUnidadGravable.text = "2"
                 MontoGravable = etree.SubElement(Impuesto, DTE_NS+"MontoGravable")
                 MontoGravable.text = '{:.6f}'.format(total_linea_base)
                 MontoImpuesto = etree.SubElement(Impuesto, DTE_NS+"MontoImpuesto")
-                MontoImpuesto.text = '{:.6f}'.format(total_impuestos)
+                MontoImpuesto.text = '{:.6f}'.format(total_impuestos_iva)
                 for impuesto in total_impuestos_extras.values():
                     Impuesto = etree.SubElement(Impuestos, DTE_NS+"Impuesto")
                     NombreCorto = etree.SubElement(Impuesto, DTE_NS+"NombreCorto")
@@ -386,12 +387,12 @@ class AccountMove(models.Model):
 
             gran_total += total_linea
             gran_subtotal += total_linea_base
-            gran_total_impuestos += total_impuestos
+            gran_total_impuestos_iva += total_impuestos_iva
 
         Totales = etree.SubElement(DatosEmision, DTE_NS+"Totales")
         if tipo_documento_fel not in ['NABN', 'RECI', 'RDON', 'FPEQ']:
             TotalImpuestos = etree.SubElement(Totales, DTE_NS+"TotalImpuestos")
-            TotalImpuesto = etree.SubElement(TotalImpuestos, DTE_NS+"TotalImpuesto", NombreCorto="IVA", TotalMontoImpuesto='{:.6f}'.format(gran_total_impuestos))
+            TotalImpuesto = etree.SubElement(TotalImpuestos, DTE_NS+"TotalImpuesto", NombreCorto="IVA", TotalMontoImpuesto='{:.6f}'.format(gran_total_impuestos_iva))
             for impuesto in gran_total_impuestos_extras.values():
                 TotalImpuestoExtra = etree.SubElement(TotalImpuestos, DTE_NS+"TotalImpuesto", NombreCorto=impuesto['tipo'], TotalMontoImpuesto='{:.6f}'.format(impuesto['total']))
         GranTotal = etree.SubElement(Totales, DTE_NS+"GranTotal")
