@@ -330,7 +330,8 @@ class AccountMove(models.Model):
             descuento = (precio_sin_descuento * linea.quantity) - (precio_unitario * linea.quantity)
             
             # Ocho centavos es el valor mínimo para que calcule un valor de IVA.
-            if factura.currency_id.is_zero(total_impuestos_iva) and -0.8 < total_linea < 0.8:
+            linea_sin_impuesto = factura.currency_id.is_zero(total_impuestos_iva) and (total_linea < -0.08 or 0.08 < total_linea)
+            if linea_sin_impuesto:
                 gran_num_lineas_sin_impuestos += 1
 
             # El nombre cambió entre versiones
@@ -361,7 +362,7 @@ class AccountMove(models.Model):
                 NombreCorto.text = "IVA"
                 CodigoUnidadGravable = etree.SubElement(Impuesto, DTE_NS+"CodigoUnidadGravable")
                 CodigoUnidadGravable.text = "1"
-                if factura.currency_id.is_zero(total_impuestos_iva) and total_linea != 0:
+                if linea_sin_impuesto:
                     CodigoUnidadGravable.text = "2"
                 MontoGravable = etree.SubElement(Impuesto, DTE_NS+"MontoGravable")
                 MontoGravable.text = '{:.6f}'.format(total_linea_base)
